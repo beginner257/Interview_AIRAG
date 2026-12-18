@@ -1,0 +1,18 @@
+# 阶段 1–2 实际验证通过的版本（pip freeze 导出，非预估）
+#
+# torch 必须带 +cu124 后缀，装的是 CUDA 版：
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+# 其余包直接装即可：
+#   pip install chromadb sentence-transformers rank_bm25 jieba
+#
+# Python 3.12.10（本机 3.13 生态未验证，故未使用）
+
+torch==2.6.0+cu124
+chromadb==1.5.9
+sentence-transformers==6.3.0
+transformers==5.27.1
+tokenizers==0.23.3
+rank-bm25==0.2.2
+jieba==0.42.1
+numpy==2.5.5
+scikit-learn==1.10.0

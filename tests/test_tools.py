@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from a1rag.eval.build_evalset import DEICTIC
 from a1rag.ingest.chunk import _is_table, merge_sections, split_sections, split_text
 from a1rag.ingest.convert_interview import classify
 from a1rag.retrieval.index import tokenize
@@ -57,6 +58,15 @@ def test_tokenize_drops_stopwords_and_single_chars():
     assert "python" in tokens or "Python" in tokens
     assert "的" not in tokens
     assert all(len(t) > 1 for t in tokens)
+
+
+# ---------- 评测集指代词 ----------
+
+def test_deictic_regex_covers_variants():
+    assert DEICTIC.search("该AI安全方向岗位在隐私计算技术方面要求候选人熟悉哪些具体技术？")
+    assert DEICTIC.search("该岗位要求哪些技能？")
+    assert DEICTIC.search("上述技术分别用于什么场景？")
+    assert not DEICTIC.search("字节跳动 AI Agent 开发工程师一面问了什么？")
 
 
 # ---------- 面经分类 ----------
@@ -117,11 +127,19 @@ def test_skill_overlap_splits_hit_and_miss():
 
 # ---------- 简历读取 ----------
 
-def test_read_docx_strips_all_xml():
-    base = Path(r"D:\zuoye\bishe\jianli")
-    files = sorted(base.glob("*.docx"))
-    if not files:
-        return                       # 简历不在本机时跳过，不算失败
-    text = read_docx(files[0])
+def test_read_docx_strips_all_xml(tmp_path):
+    import zipfile
+
+    docx = tmp_path / "resume.docx"
+    body = "项目经历：RAG 知识库问答系统，负责检索、重排与评测。" * 10
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+        f"<w:body><w:p><w:r><w:t>{body}</w:t></w:r></w:p></w:body></w:document>"
+    )
+    with zipfile.ZipFile(docx, "w") as zf:
+        zf.writestr("word/document.xml", xml)
+    text = read_docx(docx)
     assert "<w:" not in text and "</w:" not in text
+    assert "RAG 知识库问答系统" in text
     assert len(text) > 200

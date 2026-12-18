@@ -8,7 +8,9 @@
 """
 from __future__ import annotations
 
+import os
 import pickle
+import time
 from pathlib import Path
 from typing import Any
 
@@ -111,8 +113,14 @@ def build_bm25(chunks: list[Any], path: Path | None = None) -> int:
         "ids": [c.chunk_id for c in chunks],
         "corpus": corpus,
     }
-    with path.open("wb") as fh:
-        pickle.dump(payload, fh, protocol=pickle.HIGHEST_PROTOCOL)
+    # 先写临时文件再原子替换，避免并发查询读到写了一半的 pickle
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{time.time_ns()}.tmp")
+    try:
+        with tmp.open("wb") as fh:
+            pickle.dump(payload, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
     return len(corpus)
 
 

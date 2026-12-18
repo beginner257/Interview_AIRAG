@@ -15,7 +15,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 
-from _common import clean, print_report, self_check
+from _common import DATA_DIR, clean, print_report, self_check
 
 BASE = "https://careers.tencent.com/tencentcareer/api/post/ByPostId"
 HEADERS = {
@@ -55,7 +55,10 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="0 表示补全全部缺失")
     args = ap.parse_args()
 
-    files = sorted(glob.glob(r"D:\Efficient_production\Interview\RAG_DATA\data\tencent_jd_*.jsonl"))
+    pattern = os.path.join(DATA_DIR, "tencent_jd_*.jsonl")
+    files = sorted(glob.glob(pattern))
+    if not files:
+        raise SystemExit(f"未找到 {pattern}")
     path = files[-1]
     records = [json.loads(l) for l in open(path, encoding="utf-8") if l.strip()]
     todo = [r for r in records if not r.get("requirement") and r.get("post_id")]

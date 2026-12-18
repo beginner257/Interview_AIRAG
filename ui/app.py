@@ -33,7 +33,7 @@ with st.sidebar:
         "- 面经 120 篇\n"
         "- 技术笔记 22 篇\n"
         "- 题库 1075 题\n\n"
-        "共 13157 个检索块"
+        "共 13211 个检索块"
     )
 
 if "history" not in st.session_state:
@@ -61,10 +61,15 @@ if q:
     with st.chat_message("user"):
         st.write(q)
     with st.chat_message("assistant"):
-        with st.spinner("检索中 ..."):
-            t0 = time.time()
-            r = answer(q, mode=mode, top_k=top_k)
-            elapsed = time.time() - t0
+        try:
+            with st.spinner("检索中 ..."):
+                t0 = time.time()
+                r = answer(q, mode=mode, top_k=top_k)
+                elapsed = time.time() - t0
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"调用失败（{type(exc).__name__}）：请检查 .env 中的 "
+                     "DEEPSEEK_API_KEY 或服务状态后重试。")
+            st.stop()
         st.write(r.answer)
         if r.refused:
             st.info("知识库中没有相关内容，未作推测。")

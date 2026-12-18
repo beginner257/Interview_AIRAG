@@ -5,6 +5,7 @@ docx 本质是 zip，正文在 word/document.xml 里，用标准库就能抽，
 """
 from __future__ import annotations
 
+import os
 import re
 import zipfile
 from pathlib import Path
@@ -46,7 +47,12 @@ def read_resume(path: str | Path) -> str:
 if __name__ == "__main__":
     import sys
 
-    base = Path(r"D:\zuoye\bishe\jianli")
+    raw = sys.argv[1] if len(sys.argv) > 1 else os.getenv("AIRAG_RESUME_DIR", "")
+    if not raw:
+        print("用法：python -m a2agent.tools.resume_loader <简历目录>"
+              "（或设置环境变量 AIRAG_RESUME_DIR）")
+        raise SystemExit(1)
+    base = Path(raw)
     for f in sorted(base.glob("*.docx"))[:2]:
         t = read_docx(f)
         print("=" * 70)

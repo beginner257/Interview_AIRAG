@@ -1,14 +1,18 @@
-# 一键启动：docker compose -f deploy/docker-compose.yml up -d
+# 启动 API：docker compose -f deploy/docker-compose.yml up -d
 #
 # 模型（6.4GB）与索引（238MB）通过 volume 挂载，不打进镜像。
 # 首次运行前请先在宿主机完成索引构建：
 #   python -m a1rag.retrieval.index
+#
+# 只启动 API 一个服务：UI 在宿主机用 streamlit run 启动即可，
+# 避免 api / ui 两个容器各加载一套 6.4GB 模型。
 services:
   api:
     build:
       context: ..
       dockerfile: deploy/Dockerfile
     container_name: airag-api
+    restart: unless-stopped
     ports:
       - "127.0.0.1:8000:8000"
     env_file:
@@ -16,7 +20,7 @@ services:
     volumes:
       - ../data:/app/data
       - ../models:/app/models
-      - ../config:/app/config
+      - ../config:/app/config:ro
     command: uvicorn api.main:app --host 0.0.0.0 --port 8000
     healthcheck:
       test: ["CMD", "python", "-c",
@@ -25,20 +29,3 @@ services:
       timeout: 5s
       retries: 3
       start_period: 60s
-
-  ui:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile
-    container_name: airag-ui
-    ports:
-      - "127.0.0.1:8501:8501"
-    env_file:
-      - ../.env
-    volumes:
-      - ../data:/app/data
-      - ../models:/app/models
-      - ../config:/app/config
-    command: streamlit run ui/app.py --server.address 0.0.0.0 --server.port 8501
-    depends_on:
-      - api

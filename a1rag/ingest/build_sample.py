@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import shutil
 from pathlib import Path
@@ -36,7 +37,10 @@ JD_PER_SOURCE = 50
 INTERVIEW_N = 30
 QBANK_N = 20
 
-CRAWLER_SRC = Path(r"D:\Efficient_production\Interview\RAG_DATA\爬虫")
+CRAWLER_SRC = Path(
+    os.getenv("AIRAG_CRAWLER_SRC", "").strip()
+    or (ROOT / "data" / "raw" / "crawler_src")
+)
 CRAWLER_DST = ROOT / "crawler"
 
 

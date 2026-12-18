@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import streamlit as st
@@ -20,7 +21,9 @@ st.title("🎯 A2 求职助手")
 st.caption("输入 JD 和简历，输出四件套：结构化 JD 解析、匹配评分与差距清单、"
            "简历修改建议、针对该 JD 的模拟面试题。每步都留 trace。")
 
-RESUME_DIR = Path(r"D:\zuoye\bishe\jianli")
+RESUME_DIR = Path(
+    os.getenv("AIRAG_RESUME_DIR", "").strip() or (Path.home() / "resume")
+)
 
 with st.sidebar:
     st.header("输入")
@@ -48,8 +51,13 @@ if st.button("开始分析", type="primary"):
             resume_text = read_resume(RESUME_DIR / pick)
 
         usage = Usage()
-        with st.spinner("执行中 ..."):
-            state = run(jd_text, resume_text, usage)
+        try:
+            with st.spinner("执行中 ..."):
+                state = run(jd_text, resume_text, usage)
+        except Exception as exc:  # noqa: BLE001
+            st.error(f"执行失败（{type(exc).__name__}）：请检查 .env 中的 "
+                     "DEEPSEEK_API_KEY 或稍后重试。")
+            st.stop()
 
         if state.needs_clarification:
             st.warning(f"**需要追问**：{state.clarification}")

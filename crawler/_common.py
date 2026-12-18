@@ -12,8 +12,11 @@ import time
 import urllib.error
 import urllib.request
 from datetime import datetime
+from pathlib import Path
 
-DATA_DIR = r"D:\Efficient_production\Interview\RAG_DATA\data"
+DATA_DIR = os.getenv("AIRAG_DATA_DIR", "").strip() or str(
+    Path(__file__).resolve().parent.parent / "data" / "raw"
+)
 
 HEADERS = {
     "User-Agent": (

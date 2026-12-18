@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 from pathlib import Path
@@ -61,8 +62,11 @@ GEN_PROMPT = """下面是一段资料片段。请基于它生成一道问答。
 {{"question": "问题", "answer": "答案"}}"""
 
 # 脱离原文就无法理解的指代词。首次生成时没禁干净，40 题里有 10 题中招，
-# 导致这些题在评测时实际是"无答案题"，正确率失真。fix_deictic 负责重生成。
-DEICTIC = re.compile(r"该岗位|这个岗位|该职位|这个职位|该企业|材料中|文中|这份|上述")
+# 导致这些题在评测时实际是"无答案题"，正确率失真。
+# 注意覆盖「该AI安全方向岗位」这类「该 + 若干字 + 岗位」的变体。
+DEICTIC = re.compile(
+    r"该.{0,10}(?:岗位|职位|企业|公司)|这个(?:岗位|职位)|这份|上述|材料中|文中"
+)
 
 
 def _sample_chunks() -> list[Any]:
@@ -94,13 +98,19 @@ def _parse_json(text: str) -> dict[str, Any] | None:
 def build_answerable(usage: Usage | None = None) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     for i, c in enumerate(_sample_chunks(), start=1):
-        raw = chat_text(
-            [{"role": "user", "content": GEN_PROMPT.format(chunk=c.text)}],
-            usage=usage, max_tokens=500,
-        )
-        parsed = _parse_json(raw)
-        if not parsed:
-            print(f"  第 {i} 条生成失败，跳过：{raw[:80]}", flush=True)
+        parsed = None
+        raw = ""
+        # 生成阶段就拦截指代词，最多重试 3 次，避免 fix_deictic 事后补漏
+        for _ in range(3):
+            raw = chat_text(
+                [{"role": "user", "content": GEN_PROMPT.format(chunk=c.text)}],
+                usage=usage, max_tokens=500,
+            )
+            parsed = _parse_json(raw)
+            if parsed and not DEICTIC.search(parsed["question"]):
+                break
+        if not parsed or DEICTIC.search(parsed["question"]):
+            print(f"  第 {i} 条生成失败或仍含指代词，跳过：{raw[:80]}", flush=True)
             continue
         items.append({
             "qid": f"q{len(items) + 1:03d}",
@@ -168,9 +178,11 @@ def fix_deictic(usage: Usage | None = None) -> int:
         else:
             print(f"  [{it['qid']}] 三次仍含指代词，保留原题", flush=True)
 
-    with EVAL_FILE.open("w", encoding="utf-8") as fh:
+    tmp_file = EVAL_FILE.with_suffix(".jsonl.tmp")
+    with tmp_file.open("w", encoding="utf-8") as fh:
         for it in items:
             fh.write(json.dumps(it, ensure_ascii=False) + "\n")
+    os.replace(tmp_file, EVAL_FILE)
     return fixed
 
 

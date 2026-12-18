@@ -19,12 +19,17 @@ COPY requirements.txt requirements-cpu.txt ./
 RUN pip install --no-cache-dir -r requirements-cpu.txt \
         && pip install --no-cache-dir -r requirements.txt
 
-COPY config/ ./config/
-COPY a1rag/ ./a1rag/
-COPY a2agent/ ./a2agent/
-COPY api/ ./api/
-COPY ui/ ./ui/
+# 以非 root 用户运行；/ingest 需要写入挂载的 data 目录，宿主机目录需对 uid 1000 可写
+RUN useradd --create-home --uid 1000 appuser
+
+COPY --chown=appuser:appuser config/ ./config/
+COPY --chown=appuser:appuser a1rag/ ./a1rag/
+COPY --chown=appuser:appuser a2agent/ ./a2agent/
+COPY --chown=appuser:appuser api/ ./api/
+COPY --chown=appuser:appuser ui/ ./ui/
 
 EXPOSE 8000 8501
+
+USER appuser
 
 CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]

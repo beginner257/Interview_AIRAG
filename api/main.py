@@ -11,9 +11,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import secrets
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -27,6 +29,9 @@ from a1rag.ingest.chunk import chunk_all
 from config.settings import DATA_MD
 
 app = FastAPI(title="AIRAG", version="1.0", description="求职知识库问答（A1）")
+logger = logging.getLogger("airag.api")
+# /ingest 会重建全局 BM25 索引，串行化避免并发写入互相覆盖
+_INGEST_LOCK = threading.Lock()
 
 # doc_type -> data/md 下的子目录，必须与批处理产物的目录布局一致
 DOC_TYPE_DIRS = {
@@ -118,7 +123,11 @@ def query(req: QueryRequest) -> QueryResponse:
         raise HTTPException(400, f"mode 必须是 {MODES} 之一")
     t0 = time.time()
     usage = Usage()
-    r = answer(req.question, mode=req.mode, top_k=req.top_k, usage=usage)
+    try:
+        r = answer(req.question, mode=req.mode, top_k=req.top_k, usage=usage)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("query failed: %s", type(exc).__name__)
+        raise HTTPException(502, "LLM 服务暂不可用，请检查 DEEPSEEK_API_KEY 或稍后重试") from exc
     return QueryResponse(
         question=r.question,
         mode=r.mode,
@@ -170,23 +179,28 @@ def ingest(req: IngestRequest) -> IngestResponse:
     finally:
         tmp_path.unlink(missing_ok=True)
 
-    vectors = encode_batch(get_embedder(), [c.text for c in chunks])
-    col = _collection()
-    # 先删掉旧版本，避免旧块残留造成重复召回
-    old = col.get(where={"doc_id": req.doc_id}, include=[])
-    if old["ids"]:
-        col.delete(ids=old["ids"])
-    col.upsert(
-        ids=[c.chunk_id for c in chunks],
-        embeddings=vectors.tolist(),
-        documents=[c.text for c in chunks],
-        metadatas=[{k: str(v) for k, v in c.to_record().items()} for c in chunks],
-    )
+    try:
+        with _INGEST_LOCK:
+            vectors = encode_batch(get_embedder(), [c.text for c in chunks])
+            col = _collection()
+            # 先删掉旧版本，避免旧块残留造成重复召回
+            old = col.get(where={"doc_id": req.doc_id}, include=[])
+            if old["ids"]:
+                col.delete(ids=old["ids"])
+            col.upsert(
+                ids=[c.chunk_id for c in chunks],
+                embeddings=vectors.tolist(),
+                documents=[c.text for c in chunks],
+                metadatas=[{k: str(v) for k, v in c.to_record().items()} for c in chunks],
+            )
 
-    # BM25 是全量索引，增量后必须重建；约 1.3 万条重建只需几秒
-    _bm25.cache_clear()
-    _chunk_store.cache_clear()
-    build_bm25(chunk_all())
+            # BM25 是全量索引，增量后必须重建；约 1.3 万条重建只需几秒
+            _bm25.cache_clear()
+            _chunk_store.cache_clear()
+            build_bm25(chunk_all())
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ingest failed: %s", type(exc).__name__)
+        raise HTTPException(500, "入库失败，请稍后重试") from exc
 
     return IngestResponse(doc_id=req.doc_id, chunks_added=len(chunks),
                           elapsed_ms=int((time.time() - t0) * 1000))

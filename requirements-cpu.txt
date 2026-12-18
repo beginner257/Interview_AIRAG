@@ -1,0 +1,3 @@
+# CPU 版 torch（Docker 容器与无 NVIDIA GPU 的本机）
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu

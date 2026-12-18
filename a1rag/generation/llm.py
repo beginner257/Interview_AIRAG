@@ -72,6 +72,8 @@ def get_client():
     return OpenAI(
         api_key=key,
         base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+        timeout=60,
+        max_retries=2,
     )
 
 

@@ -1,0 +1,14 @@
+# 构建上下文排除项：密钥、版本库、虚拟环境、模型与数据都不送进 Docker daemon
+.git
+.gitignore
+.github/
+.env
+.env.*
+.venv/
+models/
+data/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+docs/

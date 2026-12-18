@@ -10,7 +10,7 @@ services:
       dockerfile: deploy/Dockerfile
     container_name: airag-api
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     env_file:
       - ../.env
     volumes:
@@ -32,7 +32,7 @@ services:
       dockerfile: deploy/Dockerfile
     container_name: airag-ui
     ports:
-      - "8501:8501"
+      - "127.0.0.1:8501:8501"
     env_file:
       - ../.env
     volumes:

@@ -14,20 +14,10 @@ WORKDIR /app
 
 # torch 装 CPU 版：容器里默认没有 GPU 直通（Windows + WSL2 需要额外配置
 # nvidia-container-toolkit），CPU 版体积小得多，演示够用。
-# 要用 GPU 的话把下面这行换成 requirements.txt 里的 cu124 版本。
-RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu
-
-COPY requirements.txt .
-RUN pip install --no-cache-dir \
-        chromadb==1.5.9 \
-        sentence-transformers==6.3.0 \
-        rank-bm25==0.2.2 \
-        jieba==0.42.1 \
-        openai \
-        python-dotenv \
-        fastapi \
-        uvicorn \
-        streamlit
+# 要用 GPU 的话把 requirements-cpu.txt 换成 requirements-cu124.txt。
+COPY requirements.txt requirements-cpu.txt ./
+RUN pip install --no-cache-dir -r requirements-cpu.txt \
+        && pip install --no-cache-dir -r requirements.txt
 
 COPY config/ ./config/
 COPY a1rag/ ./a1rag/

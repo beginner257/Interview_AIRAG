@@ -106,11 +106,13 @@ JD 有 11446 个检索块，面经只有 224 个、笔记 280 个。不设配额
 ```bash
 # 1. 环境（Python 3.12）
 python -m venv .venv
-.venv/Scripts/pip install torch --index-url https://download.pytorch.org/whl/cpu
+# torch 按机器二选一：
+.venv/Scripts/pip install -r requirements-cpu.txt      # 无 GPU / Docker 演示
+.venv/Scripts/pip install -r requirements-cu124.txt    # NVIDIA GPU
 .venv/Scripts/pip install -r requirements.txt
 
 # 2. 配置 key
-cp .env.example .env    # 填入 DEEPSEEK_API_KEY
+cp .env.example .env    # 填入 DEEPSEEK_API_KEY；可选设置 AIRAG_API_TOKEN
 
 # 3. 转换语料 → 切分 → 建索引
 python -m a1rag.ingest.convert_jd
@@ -136,7 +138,7 @@ python -m a1rag.retrieval.index        # 先在宿主机建好索引
 docker compose -f deploy/docker-compose.yml up -d
 ```
 
-模型（6.4GB）与索引通过 volume 挂载，不打进镜像。
+模型（6.4GB）与索引通过 volume 挂载，不打进镜像。端口默认只映射到 `127.0.0.1`（8000 / 8501）；需要对外访问时请自行修改 compose 端口，并在 `.env` 设置 `AIRAG_API_TOKEN`（请求需带 `X-API-Token` 头）。
 
 ## 成本
 
